@@ -1,0 +1,158 @@
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "+.stun.*.*"
+    - "+.stun.*.*.*"
+    - "time.*.com"
+    - "ntp.*.com"
+    - "+.msftconnecttest.com"
+    - "+.msftncsi.com"
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  # 使用国内低延迟 UDP DNS 解析机场节点和国内域名，减少移动端握手延迟
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+
+# 1. 自动拉取机场订阅作为前置节点（不依赖外部 geosite.dat，安卓导入即用）
+proxy-providers:
+  airport:
+    type: http
+    url: "这里替换为你的机场Clash订阅链接"
+    interval: 86400
+    proxy: DIRECT
+    header:
+      User-Agent:
+        - "ClashMetaForAndroid/2.11.5"
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+      lazy: true
+
+# 2. 你的干净 SOCKS5 落地节点（通过 dialer-proxy 强制走“机场前置”）
+proxies:
+  - name: "干净IP落地"
+    type: socks5
+    server: 1.2.3.4          # 替换为你的 SOCKS5 IP 或域名
+    port: 1080               # 替换为端口（纯数字，不要加引号）
+    username: "你的账号"      # 保留引号；如果没有账密，删除 username 和 password 两行
+    password: "你的密码"      # 保留引号
+    udp: false               # 住宅 SOCKS5 普遍不支持 UDP，关闭可避免卡顿或断流
+    dialer-proxy: "机场前置"
+
+# 3. 策略组
+proxy-groups:
+  - name: "节点选择"
+    type: select
+    proxies:
+      - "干净IP落地"
+      - "机场前置"
+      - DIRECT
+
+  - name: "机场前置"
+    type: select
+    use:
+      - airport
+
+# 4. 极速分流规则：常用海外/国内域名直接 0ms 命中，跳过慢速 GEOIP DNS 查询
+rules:
+  # 建议将你的机场订阅域名替换到下面这行，确保拉取订阅永远走直连、不死循环
+  - DOMAIN,your-airport-domain.example.com,DIRECT
+
+  # 常见海外网站直接走代理（不经过国内 DNS 查询，降低首屏延迟）
+  - DOMAIN-SUFFIX,google.com,节点选择
+  - DOMAIN-SUFFIX,googleapis.com,节点选择
+  - DOMAIN-SUFFIX,gstatic.com,节点选择
+  - DOMAIN-SUFFIX,googleusercontent.com,节点选择
+  - DOMAIN-SUFFIX,googlevideo.com,节点选择
+  - DOMAIN-SUFFIX,youtube.com,节点选择
+  - DOMAIN-SUFFIX,ytimg.com,节点选择
+  - DOMAIN-SUFFIX,youtu.be,节点选择
+  - DOMAIN-SUFFIX,openai.com,节点选择
+  - DOMAIN-SUFFIX,chatgpt.com,节点选择
+  - DOMAIN-SUFFIX,oaistatic.com,节点选择
+  - DOMAIN-SUFFIX,oaiusercontent.com,节点选择
+  - DOMAIN-SUFFIX,anthropic.com,节点选择
+  - DOMAIN-SUFFIX,claude.ai,节点选择
+  - DOMAIN-SUFFIX,github.com,节点选择
+  - DOMAIN-SUFFIX,githubusercontent.com,节点选择
+  - DOMAIN-SUFFIX,x.com,节点选择
+  - DOMAIN-SUFFIX,twitter.com,节点选择
+  - DOMAIN-SUFFIX,twimg.com,节点选择
+  - DOMAIN-SUFFIX,instagram.com,节点选择
+  - DOMAIN-SUFFIX,cdninstagram.com,节点选择
+  - DOMAIN-SUFFIX,facebook.com,节点选择
+  - DOMAIN-SUFFIX,fbcdn.net,节点选择
+  - DOMAIN-SUFFIX,tiktok.com,节点选择
+  - DOMAIN-SUFFIX,tiktokv.com,节点选择
+  - DOMAIN-SUFFIX,tiktokcdn.com,节点选择
+  - DOMAIN-SUFFIX,telegram.org,节点选择
+  - DOMAIN-SUFFIX,t.me,节点选择
+  - DOMAIN-SUFFIX,whatsapp.com,节点选择
+  - DOMAIN-SUFFIX,whatsapp.net,节点选择
+  - DOMAIN-SUFFIX,discord.com,节点选择
+  - DOMAIN-SUFFIX,discordapp.com,节点选择
+  - DOMAIN-SUFFIX,reddit.com,节点选择
+  - DOMAIN-SUFFIX,redd.it,节点选择
+  - DOMAIN-SUFFIX,netflix.com,节点选择
+  - DOMAIN-SUFFIX,nflxvideo.net,节点选择
+  - DOMAIN-SUFFIX,spotify.com,节点选择
+  - DOMAIN-SUFFIX,wikipedia.org,节点选择
+  - DOMAIN-SUFFIX,ping0.cc,节点选择
+  - DOMAIN-SUFFIX,ipinfo.io,节点选择
+  - DOMAIN-SUFFIX,ip.sb,节点选择
+
+  # 常见国内网站与 .cn 域名直接直连（不走 GEOIP 查表）
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - DOMAIN-SUFFIX,qq.com,DIRECT
+  - DOMAIN-SUFFIX,wechat.com,DIRECT
+  - DOMAIN-SUFFIX,taobao.com,DIRECT
+  - DOMAIN-SUFFIX,tmall.com,DIRECT
+  - DOMAIN-SUFFIX,alicdn.com,DIRECT
+  - DOMAIN-SUFFIX,alipay.com,DIRECT
+  - DOMAIN-SUFFIX,jd.com,DIRECT
+  - DOMAIN-SUFFIX,360buyimg.com,DIRECT
+  - DOMAIN-SUFFIX,baidu.com,DIRECT
+  - DOMAIN-SUFFIX,bdstatic.com,DIRECT
+  - DOMAIN-SUFFIX,bilibili.com,DIRECT
+  - DOMAIN-SUFFIX,hdslb.com,DIRECT
+  - DOMAIN-SUFFIX,douyin.com,DIRECT
+  - DOMAIN-SUFFIX,bytedance.com,DIRECT
+  - DOMAIN-SUFFIX,xiaohongshu.com,DIRECT
+  - DOMAIN-SUFFIX,xhscdn.com,DIRECT
+  - DOMAIN-SUFFIX,zhihu.com,DIRECT
+  - DOMAIN-SUFFIX,weibo.com,DIRECT
+  - DOMAIN-SUFFIX,163.com,DIRECT
+  - DOMAIN-SUFFIX,126.com,DIRECT
+  - DOMAIN-SUFFIX,meituan.com,DIRECT
+  - DOMAIN-SUFFIX,pinduoduo.com,DIRECT
+  - DOMAIN-SUFFIX,kuaishou.com,DIRECT
+  - DOMAIN-SUFFIX,iqiyi.com,DIRECT
+  - DOMAIN-SUFFIX,youku.com,DIRECT
+  - DOMAIN-SUFFIX,amap.com,DIRECT
+  - DOMAIN-SUFFIX,ctrip.com,DIRECT
+  - DOMAIN-SUFFIX,mi.com,DIRECT
+  - DOMAIN-SUFFIX,huawei.com,DIRECT
+
+  # 其余未列出的冷门网站再用 GEOIP 兜底分流
+  - GEOIP,LAN,DIRECT,no-resolve
+  - GEOIP,CN,DIRECT
+  - MATCH,节点选择

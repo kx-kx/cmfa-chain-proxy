@@ -1,0 +1,9 @@
+# 忽略包含个人真实订阅链接与账密的本地配置文件
+*.local.yaml
+*.local.yml
+cmfa-chain.yaml
+原版.yaml
+chain.yaml
+providers/
+.DS_Store
+Thumbs.db
